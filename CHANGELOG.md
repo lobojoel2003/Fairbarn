@@ -10,6 +10,7 @@ All notable changes to Fairbarn are documented here. The format follows
 
 - The Docker image now runs every Node step on the build machine's own architecture and only copies files into the arm64 image, so multi-architecture builds no longer run under QEMU emulation (which could crash with an illegal-instruction error). A build check refuses production dependencies with native addons.
 - CI builds both architectures for pull requests too, and uses `actions/checkout` v7 and `docker/metadata-action` v6.
+- The release workflow retries publishing when the GitHub API has a transient error, and no longer lists the `latest` image tag twice.
 
 ## [1.0.0] - 2026-12-10
 

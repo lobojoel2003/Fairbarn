@@ -127,7 +127,6 @@ jobs:
             type=semver,pattern={{version}},value=${{ env.TAG }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
             type=semver,pattern={{major}},value=${{ env.TAG }}
-            type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -147,9 +146,19 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           ASSETS="dist/fairbarn-${VERSION}.tar.gz dist/fairbarn-${VERSION}.tar.gz.sha256"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file dist/notes.md
-            gh release upload "$TAG" $ASSETS --clobber
-          else
-            gh release create "$TAG" $ASSETS --title "Fairbarn $TAG" --notes-file dist/notes.md --verify-tag
-          fi
+          # A release drafted on github.com is updated in place; otherwise it is created here.
+          publish() {
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "Fairbarn $TAG" --notes-file dist/notes.md &&
+                gh release upload "$TAG" $ASSETS --clobber
+            else
+              gh release create "$TAG" $ASSETS --title "Fairbarn $TAG" --notes-file dist/notes.md --verify-tag
+            fi
+          }
+          # The GitHub API occasionally answers 5xx; try a few times before failing the release.
+          for attempt in 1 2 3 4; do
+            publish && exit 0
+            echo "::warning::Publishing the release failed (attempt $attempt); retrying in $((attempt * 15))s"
+            sleep $((attempt * 15))
+          done
+          exit 1
