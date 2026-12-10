@@ -80,31 +80,52 @@
 		dirty = true;
 	};
 
-	async function savePlacings() {
+	let saveError = $state<string | null>(null);
+
+	/** Queue an op in the background; the screen has already moved on. */
+	function persist(op: Parameters<typeof enqueue>[0]) {
+		void (async () => {
+			try {
+				await enqueue(op);
+				if (snapshot) await cacheSet(CACHE_KEY, snapshot);
+			} catch {
+				saveError = 'Could not save on this device. Try again.';
+			}
+		})();
+	}
+
+	function savePlacings() {
 		if (!snapshot || !current) return;
-		await enqueue({
+		const order = $state.snapshot(draft);
+		// Update the screen first so the clerk can move straight to the next class.
+		for (const a of inClass(current.id)) {
+			const idx = order.indexOf(a.id);
+			a.placing = idx >= 0 ? idx + 1 : null;
+		}
+		dirty = false;
+		saveError = null;
+		saved = `${current.name} placings saved${syncState.online ? '' : ' on this device'}.`;
+		persist({
 			kind: 'place',
 			opId: newOpId(),
 			at: new Date().toISOString(),
 			classId: current.id,
-			order: $state.snapshot(draft)
+			order
 		});
-		for (const a of inClass(current.id)) {
-			const idx = draft.indexOf(a.id);
-			a.placing = idx >= 0 ? idx + 1 : null;
-		}
-		await cacheSet(CACHE_KEY, snapshot);
-		dirty = false;
-		saved = `${current.name} placings saved${syncState.online ? '' : ' on this device'}.`;
 	}
 
-	async function saveChampions() {
+	function saveChampions() {
 		if (!snapshot || !speciesId) return;
 		if (grand && grand === reserve) {
 			alert('Grand and reserve champion must be different animals.');
 			return;
 		}
-		await enqueue({
+		for (const a of snapshot.animals.filter((x) => x.speciesId === speciesId)) {
+			a.champion = a.id === grand ? 'grand' : a.id === reserve ? 'reserve' : null;
+		}
+		saveError = null;
+		saved = 'Champions saved.';
+		persist({
 			kind: 'champion',
 			opId: newOpId(),
 			at: new Date().toISOString(),
@@ -112,11 +133,6 @@
 			grandAnimalId: grand,
 			reserveAnimalId: reserve
 		});
-		for (const a of snapshot.animals.filter((x) => x.speciesId === speciesId)) {
-			a.champion = a.id === grand ? 'grand' : a.id === reserve ? 'reserve' : null;
-		}
-		await cacheSet(CACHE_KEY, snapshot);
-		saved = 'Champions saved.';
 	}
 
 	async function refresh() {
@@ -215,7 +231,8 @@
 		</aside>
 
 		<section>
-			{#if saved}<p class="alert-success mb-4" role="status">{saved}</p>{/if}
+			{#if saveError}<p class="alert-error mb-4" role="alert">{saveError}</p>
+			{:else if saved}<p class="alert-success mb-4" role="status">{saved}</p>{/if}
 			{#if !current}
 				<div class="card p-8 text-center text-stone-500">Choose a class to place.</div>
 			{:else}

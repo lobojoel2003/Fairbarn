@@ -15,6 +15,36 @@ test.beforeAll(async () => {
 
 const ADMIN = { email: 'office.manager@fair.test', password: 'hay-bales-2026' };
 
+/**
+ * Volunteers use old phones. Slow the CPU and make every IndexedDB callback arrive 250 ms late,
+ * so code that assumes storage is instant fails here rather than at the scale.
+ */
+async function slowPhone(page: Page) {
+	await page.addInitScript(() => {
+		const delay = 250;
+		for (const proto of [IDBRequest.prototype, IDBTransaction.prototype]) {
+			proto.addEventListener = function (
+				this: EventTarget,
+				type: string,
+				listener: EventListenerOrEventListenerObject | null,
+				options?: boolean | AddEventListenerOptions
+			) {
+				if (!listener || !['success', 'complete'].includes(type)) {
+					return EventTarget.prototype.addEventListener.call(this, type, listener, options);
+				}
+				const late = (event: Event) =>
+					setTimeout(() => {
+						if (typeof listener === 'function') listener.call(this, event);
+						else listener.handleEvent(event);
+					}, delay);
+				return EventTarget.prototype.addEventListener.call(this, type, late, options);
+			};
+		}
+	});
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+}
+
 async function signIn(page: Page) {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(ADMIN.email);
@@ -82,6 +112,7 @@ test('the weigh-in station flags animals outside class limits, even offline', as
 	context
 }) => {
 	await signIn(page);
+	await slowPhone(page);
 	await page.goto('/scale');
 	await expect(page.getByText(/4 animals on this device/)).toBeVisible();
 
@@ -126,6 +157,7 @@ test('the weigh-in station flags animals outside class limits, even offline', as
 
 test('the ring clerk places a class and picks champions', async ({ page }) => {
 	await signIn(page);
+	await slowPhone(page);
 	await page.goto('/ring');
 	await page.getByRole('button', { name: 'Market Swine' }).click();
 	await page.getByRole('button', { name: /Medium/ }).click();

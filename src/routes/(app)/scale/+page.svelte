@@ -33,7 +33,6 @@
 	let weightInput = $state('');
 	let selected = $state<SnapshotAnimal | null>(null);
 	let confirmOut = $state(false);
-	let saving = $state(false);
 	let station = $state('Scale');
 	let tagEl = $state<HTMLInputElement | null>(null);
 	let weightEl = $state<HTMLInputElement | null>(null);
@@ -128,15 +127,13 @@
 		void tick().then(() => tagEl?.focus());
 	}
 
-	async function record() {
+	function record() {
 		if (!selected || weight === null || !verdict || !snapshot) return;
 		if (verdict.inLimits === false && verdict.reason === 'invalid') return;
 		if (!verdict.inLimits && !confirmOut) {
 			confirmOut = true;
 			return;
 		}
-		if (saving) return;
-		saving = true;
 		const animal = selected;
 		const result = verdict;
 		const sp = speciesOf(animal);
@@ -144,21 +141,17 @@
 		const opId = newOpId();
 		const at = new Date().toISOString();
 
-		// Show the row before queueing: on a fast connection the server can answer before
-		// enqueue() resolves, and its "Saved" result must find the row.
-		recent = [
-			{
-				opId,
-				tag: animal.earTag,
-				name: animal.exhibitorName,
-				weight: w,
-				verdict: result,
-				state: 'queued' as const
-			},
-			...recent
-		].slice(0, 25);
-
-		// Apply locally so the list is right even with no signal.
+		// Everything the volunteer sees changes right away, so scanning the next tag the moment
+		// Record is tapped is safe. Saving happens in the background below.
+		const row: Recent = {
+			opId,
+			tag: animal.earTag,
+			name: animal.exhibitorName,
+			weight: w,
+			verdict: result,
+			state: 'queued'
+		};
+		recent = [row, ...recent].slice(0, 25);
 		const target = snapshot.animals.find((a) => a.id === animal.id);
 		if (target) {
 			target.weight = w;
@@ -166,14 +159,23 @@
 			target.classId = result.classId;
 			target.status = result.inLimits ? 'weighed' : 'out_of_limits';
 		}
-		await cacheSet(CACHE_KEY, snapshot);
-		try {
-			await enqueue({ kind: 'weigh', opId, at, animalId: animal.id, weight: w, device: station });
-		} finally {
-			saving = false;
-		}
 		navigator.vibrate?.(result.inLimits ? 40 : [80, 60, 80]);
 		reset();
+
+		// The row exists before the record is queued, so even an instant "Saved" from the server
+		// finds it.
+		void (async () => {
+			try {
+				await enqueue({ kind: 'weigh', opId, at, animalId: animal.id, weight: w, device: station });
+				if (snapshot) await cacheSet(CACHE_KEY, snapshot);
+			} catch {
+				const item = recent.find((r) => r.opId === opId);
+				if (item) {
+					item.state = 'rejected';
+					item.note = 'Could not save on this device. Weigh this animal again.';
+				}
+			}
+		})();
 	}
 
 	onMount(() => {
@@ -317,7 +319,7 @@
 				class="mt-5"
 				onsubmit={(e) => {
 					e.preventDefault();
-					void record();
+					record();
 				}}
 			>
 				<label class="label" for="weight">Weight (lb)</label>
@@ -357,7 +359,7 @@
 						class="btn btn-lg flex-1 {verdict && !verdict.inLimits
 							? 'bg-barn-800 text-white hover:bg-barn-900'
 							: 'btn-success'}"
-						disabled={saving || !verdict || (!verdict.inLimits && verdict.reason === 'invalid')}
+						disabled={!verdict || (!verdict.inLimits && verdict.reason === 'invalid')}
 						data-testid="record-weight"
 					>
 						{#if verdict && !verdict.inLimits}
