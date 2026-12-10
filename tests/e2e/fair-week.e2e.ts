@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resetDatabase } from './db';
 
 /**
  * One fair week, start to finish, against a fresh database:
@@ -6,6 +7,11 @@ import { expect, test, type Page } from '@playwright/test';
  * placings → sale order → the sale with the live board → add-ons → statements and PDFs.
  */
 test.describe.configure({ mode: 'serial' });
+
+// Each step builds on the one before, so a retry starts the whole week again from an empty database.
+test.beforeAll(async () => {
+	await resetDatabase();
+});
 
 const ADMIN = { email: 'office.manager@fair.test', password: 'hay-bales-2026' };
 

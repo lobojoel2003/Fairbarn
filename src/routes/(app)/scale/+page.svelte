@@ -33,6 +33,7 @@
 	let weightInput = $state('');
 	let selected = $state<SnapshotAnimal | null>(null);
 	let confirmOut = $state(false);
+	let saving = $state(false);
 	let station = $state('Scale');
 	let tagEl = $state<HTMLInputElement | null>(null);
 	let weightEl = $state<HTMLInputElement | null>(null);
@@ -134,33 +135,44 @@
 			confirmOut = true;
 			return;
 		}
-		const sp = speciesOf(selected);
+		if (saving) return;
+		saving = true;
+		const animal = selected;
+		const result = verdict;
+		const sp = speciesOf(animal);
 		const w = roundToStep(weight, sp?.weightStep ?? 1);
 		const opId = newOpId();
 		const at = new Date().toISOString();
-		await enqueue({ kind: 'weigh', opId, at, animalId: selected.id, weight: w, device: station });
 
-		// Apply locally so the list is right even with no signal.
-		const target = snapshot.animals.find((a) => a.id === selected!.id);
-		if (target) {
-			target.weight = w;
-			target.weighedAt = at;
-			target.classId = verdict.classId;
-			target.status = verdict.inLimits ? 'weighed' : 'out_of_limits';
-		}
-		await cacheSet(CACHE_KEY, snapshot);
+		// Show the row before queueing: on a fast connection the server can answer before
+		// enqueue() resolves, and its "Saved" result must find the row.
 		recent = [
 			{
 				opId,
-				tag: selected.earTag,
-				name: selected.exhibitorName,
+				tag: animal.earTag,
+				name: animal.exhibitorName,
 				weight: w,
-				verdict,
+				verdict: result,
 				state: 'queued' as const
 			},
 			...recent
 		].slice(0, 25);
-		navigator.vibrate?.(verdict.inLimits ? 40 : [80, 60, 80]);
+
+		// Apply locally so the list is right even with no signal.
+		const target = snapshot.animals.find((a) => a.id === animal.id);
+		if (target) {
+			target.weight = w;
+			target.weighedAt = at;
+			target.classId = result.classId;
+			target.status = result.inLimits ? 'weighed' : 'out_of_limits';
+		}
+		await cacheSet(CACHE_KEY, snapshot);
+		try {
+			await enqueue({ kind: 'weigh', opId, at, animalId: animal.id, weight: w, device: station });
+		} finally {
+			saving = false;
+		}
+		navigator.vibrate?.(result.inLimits ? 40 : [80, 60, 80]);
 		reset();
 	}
 
@@ -345,7 +357,7 @@
 						class="btn btn-lg flex-1 {verdict && !verdict.inLimits
 							? 'bg-barn-800 text-white hover:bg-barn-900'
 							: 'btn-success'}"
-						disabled={!verdict || (!verdict.inLimits && verdict.reason === 'invalid')}
+						disabled={saving || !verdict || (!verdict.inLimits && verdict.reason === 'invalid')}
 						data-testid="record-weight"
 					>
 						{#if verdict && !verdict.inLimits}

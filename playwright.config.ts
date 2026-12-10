@@ -13,6 +13,7 @@ export default defineConfig({
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
 	globalSetup: './tests/e2e/global-setup.ts',
+	expect: { timeout: process.env.CI ? 10_000 : 5_000 },
 	use: {
 		baseURL: `http://localhost:${PORT}`,
 		trace: 'retain-on-failure',
