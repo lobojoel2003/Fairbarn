@@ -6,12 +6,6 @@ All notable changes to Fairbarn are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- The Docker image now runs every Node step on the build machine's own architecture and only copies files into the arm64 image, so multi-architecture builds no longer run under QEMU emulation (which could crash with an illegal-instruction error). A build check refuses production dependencies with native addons.
-- CI builds both architectures for pull requests too, and uses `actions/checkout` v7 and `docker/metadata-action` v6.
-- The release workflow retries publishing when the GitHub API has a transient error, and no longer lists the `latest` image tag twice.
-
 ## [1.0.0] - 2026-12-10
 
 The first release: everything a fair office needs to run a junior livestock show and youth auction, from entries to the last exhibitor check.
@@ -33,8 +27,8 @@ The first release: everything a fair office needs to run a junior livestock show
 - **Fair years**: start next year with this year's species, classes, rates and letter template.
 - Installable **PWA** with a service worker for offline use.
 - Health endpoint (`/api/health`) reporting version, build number, commit and database status.
-- Docker image, Docker Compose file, and a demo data seed.
-- Continuous integration (lint, type-check, unit and end-to-end tests, Docker build), CodeQL scanning, Dependabot, and a tag-driven release workflow that publishes the Docker image and GitHub release.
+- Multi-architecture Docker image (amd64 and arm64) built without emulation, a Docker Compose file, and a demo data seed.
+- Continuous integration (lint, type-check, unit and end-to-end tests, Docker build), CodeQL scanning, Dependabot, and a tag-driven release workflow that publishes the Docker image and GitHub release, retrying transient GitHub API errors.
 
 [Unreleased]: https://github.com/lobojoel2003/Fairbarn/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/lobojoel2003/Fairbarn/releases/tag/v1.0.0
