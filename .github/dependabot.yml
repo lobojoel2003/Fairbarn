@@ -1,0 +1,34 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      svelte:
+        patterns:
+          ['svelte', 'svelte-*', '@sveltejs/*', 'eslint-plugin-svelte', 'prettier-plugin-svelte']
+      lint-and-format:
+        patterns:
+          [
+            'eslint',
+            'eslint-*',
+            '@eslint/*',
+            'typescript-eslint',
+            'prettier',
+            'prettier-*',
+            'globals'
+          ]
+      test:
+        patterns: ['vitest', '@playwright/test']
+      database:
+        patterns: ['drizzle-*', 'postgres']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

@@ -51,20 +51,28 @@
 		let source: EventSource | null = null;
 		let poll: ReturnType<typeof setInterval> | null = null;
 
+		// Any event from the stream (board updates and 20-second pings) proves it is live.
+		let lastSeen = Date.now();
+		const seen = () => {
+			lastSeen = Date.now();
+			connected = true;
+		};
 		const connect = () => {
 			source = new EventSource('/api/board/stream');
 			source.addEventListener('board', (e) => {
 				snap = JSON.parse((e as MessageEvent<string>).data) as BoardSnapshot;
-				connected = true;
+				seen();
 			});
-			source.onopen = () => (connected = true);
+			source.addEventListener('ping', seen);
+			source.onopen = seen;
 			source.onerror = () => (connected = false);
 		};
 		connect();
 
-		// Safety net for proxies that buffer event streams.
+		// Safety net: if the stream drops or a proxy buffers it, poll until events flow again.
 		const fallback = async () => {
-			if (connected) return;
+			if (connected && Date.now() - lastSeen < 45_000) return;
+			connected = false;
 			try {
 				const res = await fetch('/api/board');
 				if (res.ok) snap = (await res.json()) as BoardSnapshot;

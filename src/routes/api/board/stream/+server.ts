@@ -27,7 +27,8 @@ export const GET: RequestHandler = async ({ request }) => {
 				if (snapshot) write(`event: board\ndata: ${JSON.stringify(snapshot)}\n\n`);
 			};
 			const unsubscribe = subscribeBoard(fair.id, send);
-			const keepalive = setInterval(() => write(': keepalive\n\n'), 20_000);
+			// A real event (not a comment) so the browser can tell a live stream from a buffered one.
+			const keepalive = setInterval(() => write('event: ping\ndata: {}\n\n'), 20_000);
 			cleanup = () => {
 				if (closed) return;
 				closed = true;

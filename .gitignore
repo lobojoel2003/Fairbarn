@@ -24,3 +24,9 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
 test-results
+
+# Playwright report
+playwright-report
+
+# Release packaging
+/dist

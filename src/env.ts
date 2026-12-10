@@ -5,7 +5,9 @@ const optional = (value: string | undefined) =>
 
 export const variables = defineEnvVars({
 	DATABASE_URL: {
-		description: 'Postgres connection string, e.g. postgres://user:pass@localhost:5432/fairbarn'
+		description: 'Postgres connection string, e.g. postgres://user:pass@localhost:5432/fairbarn',
+		// Required to run, but not to build: the server refuses to start without it (see #lib/server/db).
+		schema: (value) => value ?? ''
 	},
 	STRIPE_SECRET_KEY: {
 		description: 'Optional. Stripe secret key; when set, online add-ons can be paid by card.',

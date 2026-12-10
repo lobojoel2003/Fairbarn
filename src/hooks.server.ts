@@ -9,6 +9,7 @@ import {
 	validateSession
 } from '#lib/server/auth.ts';
 import { runMigrations } from '#lib/server/db/client.ts';
+import { client } from '#lib/server/db/index.ts';
 
 export const init: ServerInit = async () => {
 	if (building) return;
@@ -16,6 +17,11 @@ export const init: ServerInit = async () => {
 		await runMigrations(DATABASE_URL);
 	}
 	purgeExpiredSessions().catch(() => {});
+	// adapter-node stops accepting requests on SIGINT/SIGTERM, then emits this event. Closing the
+	// database pool (and the LISTEN connection for the sale board) lets the process exit cleanly.
+	process.once('sveltekit:shutdown', () => {
+		void client.end({ timeout: 5 });
+	});
 	console.log(`[fairbarn] v${__APP_VERSION__} build ${__BUILD_NUMBER__} (${__GIT_SHA__}) ready`);
 };
 

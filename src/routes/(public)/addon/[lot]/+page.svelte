@@ -35,8 +35,12 @@
 			<p class="text-sm text-stone-500">
 				{data.lot.species}{data.lot.club ? ` · ${data.lot.club}` : ''}
 			</p>
+			{#if data.lot.placing || data.lot.champion}
+				<div class="mt-2">
+					<RibbonBadge placing={data.lot.placing} champion={data.lot.champion} />
+				</div>
+			{/if}
 		</div>
-		<RibbonBadge placing={data.lot.placing} champion={data.lot.champion} />
 	</div>
 
 	{#if data.canceled}<p class="alert-info mt-4">

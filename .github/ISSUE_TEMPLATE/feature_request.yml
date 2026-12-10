@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea that would help your fair office, volunteers or buyers
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe how your fair does it today and where it hurts.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Fairbarn to do?
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Fair rules that apply
+      description: Sale limits, commission, premium rules, state requirements...
