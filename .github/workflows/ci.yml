@@ -138,7 +138,7 @@ jobs:
             type=edge,branch=main
             type=sha,prefix=sha-
             type=raw,value=build-${{ github.run_number }},enable=${{ github.ref == 'refs/heads/main' }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           # amd64 and arm64 (Raspberry Pi, Apple silicon). No emulation is needed: the Dockerfile
