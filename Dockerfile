@@ -2,8 +2,13 @@
 
 ARG NODE_VERSION=22
 
+# Everything that runs Node happens on the build machine's own architecture
+# ($BUILDPLATFORM). The output is plain JavaScript and the production dependencies
+# have no native code, so the runtime image for any architecture only copies files.
+# This keeps multi-arch builds fast and avoids running Node under QEMU emulation.
+
 # ---- dependencies -----------------------------------------------------------
-FROM node:${NODE_VERSION}-alpine AS deps
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -16,6 +21,11 @@ ARG GIT_SHA=unknown
 ARG BUILD_DATE
 ENV BUILD_NUMBER=${BUILD_NUMBER} GIT_SHA=${GIT_SHA} BUILD_DATE=${BUILD_DATE}
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+# Guard: a production dependency with a native addon would be built for the wrong
+# architecture here. Fail loudly instead of shipping a broken image.
+RUN if find node_modules -name '*.node' | grep -q .; then \
+      echo 'A production dependency contains a native addon; build it per platform.' >&2; exit 1; \
+    fi
 
 # ---- runtime ----------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runtime
