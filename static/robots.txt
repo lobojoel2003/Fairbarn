@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /board
+Allow: /catalog
+Allow: /addon
+Disallow: /
