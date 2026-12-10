@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Fairbarn runs on Node 22 (Docker image, CI, engines). Newer type definitions would let
+      # code type-check against Node APIs that do not exist at runtime.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       svelte:
         patterns:
